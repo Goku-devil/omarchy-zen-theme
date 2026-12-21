@@ -428,9 +428,9 @@ BarWidget {
         }
       }
 
-      // Show only actionable notices (error, missing profile, or restart pending)
+      // Show only error or missing-profile notices
       Rectangle {
-        visible: root.lastError !== "" || !root.zenFound || root.restartNeeded
+        visible: root.lastError !== "" || !root.zenFound
         width: parent.width
         radius: Style.cornerRadius > 0 ? Math.min(Style.cornerRadius, Style.space(6)) : 0
         color: Style.normalFillFor(Commons.Color.popups.text, Commons.Color.accent)
@@ -448,7 +448,7 @@ BarWidget {
           wrapMode: Text.WordWrap
           text: root.lastError !== ""
             ? strings.t("status.error").arg(root.lastError)
-            : (!root.zenFound ? strings.t("status.missing") : strings.t("status.restart"))
+            : strings.t("status.missing")
           color: root.statusTint
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
