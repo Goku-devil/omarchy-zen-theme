@@ -750,6 +750,15 @@ def generate_home_html(
       text-shadow: 0 2px 24px {rgba(darker_bg if not is_light else bg, 0.5)};
     }}
 
+    .clock-period {{
+      font-size: 0.34em;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      margin-left: 0.25em;
+      color: {mix_hex(fg, dim_fg, 0.35)};
+      vertical-align: baseline;
+    }}
+
     .date {{
       font-size: 0.95rem;
       color: {mix_hex(fg, dim_fg, 0.35)};
@@ -1821,13 +1830,19 @@ def generate_home_html(
 
       function tick() {{
         const now = new Date();
-        const hh = String(now.getHours()).padStart(2, "0");
+        const rawH = now.getHours();
+        const h12 = rawH % 12 || 12;
         const mm = String(now.getMinutes()).padStart(2, "0");
-        clockEl.textContent = hh + ":" + mm;
+        const period = rawH >= 12 ? "PM" : "AM";
+        clockEl.textContent = h12 + ":" + mm;
+        const periodEl = document.createElement("span");
+        periodEl.className = "clock-period";
+        periodEl.textContent = period;
+        clockEl.appendChild(periodEl);
         dateEl.textContent = now.toLocaleDateString(undefined, {{
           weekday: "long", month: "long", day: "numeric"
         }});
-        const h = now.getHours();
+        const h = rawH;
         greetingEl.textContent = h < 5 ? "Quiet hours" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
       }}
 

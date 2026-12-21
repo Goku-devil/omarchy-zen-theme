@@ -141,6 +141,8 @@ class ZenThemeSyncTests(unittest.TestCase):
         html_rev = sync.generate_home_html("gruvbox", c, "tinted", "sharp", "", "omarchy-wallpaper.png", revision="12345")
         self.assertIn('const INITIAL_REV = "12345";', html_rev)
         self.assertIn("omarchy-state.js", html_rev)
+        self.assertIn("clock-period", html_rev)
+        self.assertIn("rawH % 12 || 12", html_rev)
         js = sync.generate_user_js("gruvbox", c, dict(sync.DEFAULT_CONFIG), "file:///tmp/omarchy-home.html")
         self.assertIn('user_pref("browser.startup.homepage", "file:///tmp/omarchy-home.html");', js)
         self.assertIn('user_pref("browser.startup.page", 3);', js)
