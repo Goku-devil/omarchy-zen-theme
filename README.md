@@ -4,12 +4,12 @@ An [Omarchy](https://omarchy.org) shell bar plugin (`goku-devil.zen-theme`) that
 
 ## Features
 
-- **Minimal bar widget & popup card** — shows the active Omarchy theme name, dark/light badge, slim palette swatches, **Sync Now**, **Rounded Corners**, searchable **Font** menu, and a collapsible **Options** drawer. Only displays status notices when an error occurs, no profile is found, or a Zen restart is needed. Left-click opens controls; right-click syncs immediately with a notification.
+- **Minimal bar widget & popup card** — shows the active Omarchy theme name, dark/light badge, slim palette swatches, **Rounded Corners**, searchable **Font** menu, and a collapsible **Options** drawer. Every setting change syncs automatically, and notices only appear on errors, missing profile, or when a Zen restart is needed for `userChrome.css` / `userContent.css` / `user.js`. Left-click opens controls; right-click forces an immediate re-sync with a notification.
 - **Style presets (CLI)** — `Minimal`, `Balanced`, and `Tinted` palettes mapped onto Zen's `--zen-*` and Firefox chrome tokens (selectable via `sync.py set --preset`).
 - **Rounded corners** — `Sharp` (`0px`), `Subtle` (`6px`), `Rounded` (`12px`), and `Pill` (`16px`), overriding Zen 1.27's full `--zen-border-radius-*` scale, squircle factor, tabs, URL bar, menus, and internal pages.
 - **Font picker** — searchable inline font menu listing installed fonts via `fc-list`, plus **Zen default** and **Match Omarchy** (tracks your current `omarchy font current`).
 - **Dark / light mode matching** — writes Zen/Firefox color-scheme preferences (`ui.systemUsesDarkTheme`, `layout.css.prefers-color-scheme.content-override`, `browser.theme.*`) to match your Omarchy theme mode.
-- **Themed start page (`omarchy-home.html`)** — optional local start page using your active Omarchy wallpaper (symlinked, never duplicated), live clock, palette badge, horizontal search-engine icon bar (DuckDuckGo, Google, Arch Wiki, GitHub, YouTube, Brave Search), and customizable top sites with favicons (`localStorage` persisted, local SVG icon for `localhost`/private IPs).
+- **Themed start page (`omarchy-home.html`)** — optional local start page using your active Omarchy wallpaper (symlinked, never duplicated), live clock, palette badge, horizontal search-engine icon bar (DuckDuckGo, Google, Arch Wiki, GitHub, YouTube, Brave Search), and customizable top sites with favicons (`localStorage` persisted, local SVG icon for `localhost`/private IPs). Automatically live-reloads when visible by polling `chrome/omarchy-state.js` whenever `sync.py` writes a new revision.
 - **Non-destructive managed blocks** — updates only content between `BEGIN/END OMARCHY ZEN THEME` markers in `chrome/userChrome.css`, `chrome/userContent.css`, and `user.js`, preserving any custom rules or preferences outside them.
 - **Compact/single-toolbar polish** — collapses the empty top hover strip in Zen's single-toolbar mode and disables the delayed negative `margin-top` shift on web pages. Also fixes Zen's unfocused sidebar URL bar fade-mask clipping with monospace fonts.
 - **Zero idle polling** — watches `~/.local/state/omarchy/current/theme.generation` and its own status file instead of running background timers.
@@ -66,7 +66,7 @@ install -Dm755 ~/.config/omarchy/plugins/goku-devil.zen-theme/hooks/font-set.d/5
 - `Esc` — close the engine selector or site editor
 - **Customize** — add, edit, remove, or reset top sites (up to 16)
 
-> **Note:** Zen Browser reads `userChrome.css`, `userContent.css`, and `user.js` on startup. When a sync runs while Zen is open, a small warning dot appears on the bar icon until you restart Zen.
+> **Note:** The themed start page (`omarchy-home.html`) reloads automatically whenever a theme, font, corner, or option changes. Zen Browser itself only reads `userChrome.css`, `userContent.css`, and `user.js` at startup, so a small warning dot appears on the bar icon until you restart Zen to apply chrome/internal-page changes.
 
 ## How It Works
 
@@ -80,6 +80,7 @@ Inside the target Zen profile(s):
 - `chrome/userChrome.css` — browser chrome, sidebar, tabs, URL bar, popups, compact-mode layout fixes
 - `chrome/userContent.css` — `about:newtab`, `about:home`, `about:preferences` / internal pages, scrollbars, selection colors
 - `chrome/omarchy-home.html` — self-contained start page (when **Themed start page** is enabled)
+- `chrome/omarchy-state.js` — tiny revision marker polled by visible start pages for live reload
 - `chrome/omarchy-wallpaper.<ext>` — symlink to `~/.local/state/omarchy/current/background`
 - `user.js` — `toolkit.legacyUserProfileCustomizations.stylesheets`, SVG context properties, dark/light prefs, and startup homepage
 

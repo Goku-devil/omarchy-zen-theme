@@ -472,19 +472,6 @@ BarWidget {
         }
       }
 
-      // Sync button
-      Button {
-        width: parent.width
-        text: root.busy ? strings.t("action.syncing") : strings.t("action.sync")
-        iconText: "\u{F04E6}"
-        iconSpinning: root.busy
-        bordered: true
-        active: !root.inSync && root.zenFound
-        foreground: Commons.Color.popups.text
-        accent: Commons.Color.accent
-        onClicked: if (!root.busy) root.syncNow(true)
-      }
-
       // Rounded corners selector
       Column {
         width: parent.width

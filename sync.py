@@ -492,6 +492,7 @@ def generate_home_html(
     corners: str,
     font_family: str,
     wallpaper_file: str,
+    revision: str = "",
 ) -> str:
     """Generate a self-contained, offline-safe themed Zen Browser startpage."""
     is_light = c["mode"] == "light"
@@ -536,6 +537,7 @@ def generate_home_html(
     # Escape JSON-embedded theme name safely for inline <script>
     theme_json = json.dumps(safe_name).replace("<", "\\u003c").replace(">", "\\u003e")
     mode_json = json.dumps(c["mode"])
+    rev_json = json.dumps(sanitize_text(revision, 64))
     swatches_json = json.dumps([dark_bg, bg, light_bg, fg, accent, red, yellow, green, blue, magenta])
 
     return f"""<!DOCTYPE html>
@@ -1301,6 +1303,7 @@ def generate_home_html(
     (function() {{
       const THEME = {theme_json};
       const MODE = {mode_json};
+      const INITIAL_REV = {rev_json};
       const SWATCHES = {swatches_json};
       const MAX_SITES = 16;
       const STORAGE_SITES = "omarchy-zen-sites-v1";
@@ -1768,6 +1771,35 @@ def generate_home_html(
           searchInput.focus();
         }}
       }});
+
+      // Live-reload the start page when sync.py updates omarchy-state.js.
+      if (INITIAL_REV) {{
+        let checkingRev = false;
+        function checkForUpdates() {{
+          if (document.hidden || checkingRev) return;
+          checkingRev = true;
+          const prev = document.getElementById("omarchy-rev-probe");
+          if (prev) prev.remove();
+          const s = document.createElement("script");
+          s.id = "omarchy-rev-probe";
+          s.src = "omarchy-state.js?t=" + Date.now();
+          const finish = () => {{
+            checkingRev = false;
+            const next = window.__OMARCHY_REV;
+            s.remove();
+            if (next && next !== INITIAL_REV) {{
+              window.location.reload();
+            }}
+          }};
+          s.onload = finish;
+          s.onerror = () => {{ checkingRev = false; s.remove(); }};
+          document.head.appendChild(s);
+        }}
+        setInterval(checkForUpdates, 1500);
+        document.addEventListener("visibilitychange", () => {{
+          if (!document.hidden) checkForUpdates();
+        }});
+      }}
     }})();
   </script>
 </body>
@@ -2420,9 +2452,11 @@ def apply_to_profile(
     user_content_path = chrome_dir / "userContent.css"
     user_js_path = profile_path / "user.js"
     home_html_path = chrome_dir / "omarchy-home.html"
+    state_js_path = chrome_dir / "omarchy-state.js"
 
     wallpaper_file = sync_wallpaper_link(chrome_dir)
     resolved_font = resolve_font_family(cfg.get("fontFamily", ""))
+    revision = f"{int(dt.datetime.now(dt.timezone.utc).timestamp() * 1000)}"
     home_url = ""
     if cfg.get("styleHome", True):
         html = generate_home_html(
@@ -2432,14 +2466,18 @@ def apply_to_profile(
             cfg.get("corners", "rounded"),
             resolved_font,
             wallpaper_file,
+            revision=revision,
         )
         atomic_write_text(home_html_path, html)
+        atomic_write_text(state_js_path, f"window.__OMARCHY_REV = {json.dumps(revision)};\n")
         home_url = home_html_path.resolve().as_uri()
-    elif home_html_path.is_file():
-        try:
-            home_html_path.unlink()
-        except OSError:
-            pass
+    else:
+        for stale in (home_html_path, state_js_path):
+            if stale.is_file():
+                try:
+                    stale.unlink()
+                except OSError:
+                    pass
 
     chrome_block = (
         generate_user_chrome(
