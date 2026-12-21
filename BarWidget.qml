@@ -8,8 +8,8 @@ import qs.Ui
 BarWidget {
   id: root
   moduleName: "goku-devil.zen-theme"
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  implicitWidth: root.vertical ? root.barSize : button.implicitWidth
+  implicitHeight: root.vertical ? Math.max(button.implicitHeight, Style.bar.iconSlot) : root.barSize
 
   readonly property string homeDir: Quickshell.env("HOME") || ""
   readonly property string syncScript: decodeURIComponent(Qt.resolvedUrl("sync.py").toString().replace(/^file:\/\//, ""))
@@ -98,7 +98,7 @@ BarWidget {
     if (typeof data.lastError === "string") lastError = data.lastError
     if (data.palette && typeof data.palette === "object") palette = data.palette
     if (data.config && typeof data.config === "object") {
-      var cfg = data.config
+      const cfg = data.config
       if (typeof cfg.corners === "string") corners = cfg.corners
       if (typeof cfg.fontFamily === "string") fontFamily = cfg.fontFamily
       if (typeof cfg.autoSync === "boolean") autoSync = cfg.autoSync
@@ -180,14 +180,14 @@ BarWidget {
       { value: "", label: strings.t("font.default"), previewFont: Style.font.family },
       { value: "@omarchy", label: matchLabel, previewFont: root.omarchyFont !== "" ? root.omarchyFont : Style.font.family }
     ]
-    for (var s = 0; s < specials.length; s++) {
+    for (let s = 0; s < specials.length; s++) {
       if (q === "" || specials[s].label.toLowerCase().indexOf(q) !== -1) {
         out.push(specials[s])
       }
     }
-    var list = root.installedFonts || []
-    for (var i = 0; i < list.length; i++) {
-      var name = String(list[i] || "")
+    const list = root.installedFonts || []
+    for (let i = 0; i < list.length; i++) {
+      const name = String(list[i] || "")
       if (name === "") continue
       if (q === "" || name.toLowerCase().indexOf(q) !== -1) {
         out.push({ value: name, label: name, previewFont: name })
@@ -226,7 +226,7 @@ BarWidget {
       var raw = String(procOut.text || "").trim()
       if (raw !== "") {
         try {
-          var parsed = JSON.parse(raw)
+          const parsed = JSON.parse(raw)
           root.applyStatus(parsed)
         } catch (e) {
           root.lastError = "Invalid sync output"
@@ -235,7 +235,7 @@ BarWidget {
         root.lastError = "Sync helper exited with code " + String(exitCode)
       }
       if (root._queuedArgs !== null) {
-        var nextArgs = root._queuedArgs
+        const nextArgs = root._queuedArgs
         root._queuedArgs = null
         root.runCommand(nextArgs)
       }
@@ -253,7 +253,7 @@ BarWidget {
       var raw = String(fontsOut.text || "").trim()
       if (exitCode === 0 && raw !== "") {
         try {
-          var parsed = JSON.parse(raw)
+          const parsed = JSON.parse(raw)
           if (parsed && Array.isArray(parsed.fonts)) {
             root.installedFonts = parsed.fonts
             root.fontsLoaded = true
@@ -295,6 +295,8 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     text: "\u{F03D8}"
+    fixedWidth: root.vertical ? root.barSize : -1
+    fixedHeight: root.vertical ? Math.max(Style.bar.iconSlot, root.barSize) : -1
     active: root.lastError !== "" || !root.zenFound
     tooltipText: root.neutralizeMarkup(root.tooltipTextRaw)
     onPressed: function(mouseButton) {
@@ -307,17 +309,21 @@ BarWidget {
     }
   }
 
-  // Subtle accent dot when a Zen restart is pending after syncing.
+  // Subtle warning dot when a Zen restart is pending after syncing.
   Rectangle {
     visible: root.restartNeeded && root.lastError === "" && root.zenFound
     width: Style.space(5)
     height: Style.space(5)
     radius: width / 2
     color: Commons.Color.warning
-    anchors.right: parent.right
-    anchors.top: parent.top
+    anchors.right: root.vertical ? undefined : parent.right
+    anchors.horizontalCenter: root.vertical ? parent.horizontalCenter : undefined
+    anchors.horizontalCenterOffset: root.vertical ? Style.space(7) : 0
+    anchors.top: root.fixedEdge === "end" ? undefined : parent.top
+    anchors.bottom: root.fixedEdge === "end" ? parent.bottom : undefined
     anchors.rightMargin: Style.space(4)
-    anchors.topMargin: Style.space(5)
+    anchors.topMargin: root.vertical ? Style.space(4) : Style.space(5)
+    anchors.bottomMargin: root.vertical ? Style.space(4) : Style.space(5)
   }
 
   PopupCard {
