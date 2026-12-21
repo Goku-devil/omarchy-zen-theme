@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "goku-devil.zen-theme",
+  "name": "Zen Theme Sync",
+  "version": "1.0.0",
+  "author": "goku-devil",
+  "description": "Matches Zen Browser's theme, internal pages, scrollbars, and dark/light mode to the active Omarchy theme.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Zen Theme",
+    "description": "Syncs the active Omarchy theme into Zen Browser",
+    "category": "Themes",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

@@ -1,0 +1,8 @@
+#!/bin/bash
+# Sync the active Omarchy theme into Zen Browser whenever the theme changes.
+set -u
+
+SYNC_SCRIPT="$HOME/.config/omarchy/plugins/goku-devil.zen-theme/sync.py"
+if [[ -f "$SYNC_SCRIPT" ]] && command -v python3 >/dev/null 2>&1; then
+  python3 "$SYNC_SCRIPT" hook "${1:-}" >/dev/null 2>&1 || true
+fi
