@@ -20,17 +20,12 @@ BarWidget {
 
   property string themeName: "default"
   property string themeMode: "dark"
-  property string syncedTheme: ""
-  property string targetProfileName: ""
   property int profileCount: 0
   property bool zenFound: true
-  property bool zenRunning: false
   property bool inSync: false
   property bool restartNeeded: false
-  property string lastSynced: ""
   property string lastError: ""
 
-  property string preset: "balanced"
   property string corners: "rounded"
   property string fontFamily: ""
   property string omarchyFont: ""
@@ -96,19 +91,14 @@ BarWidget {
     statusLoaded = true
     if (typeof data.themeName === "string") themeName = data.themeName
     if (data.themeMode === "light" || data.themeMode === "dark") themeMode = data.themeMode
-    if (typeof data.syncedTheme === "string") syncedTheme = data.syncedTheme
-    if (typeof data.targetProfileName === "string") targetProfileName = data.targetProfileName
     if (typeof data.profileCount === "number") profileCount = data.profileCount
     if (typeof data.zenFound === "boolean") zenFound = data.zenFound
-    if (typeof data.zenRunning === "boolean") zenRunning = data.zenRunning
     if (typeof data.inSync === "boolean") inSync = data.inSync
     if (typeof data.restartNeeded === "boolean") restartNeeded = data.restartNeeded
-    if (typeof data.lastSynced === "string") lastSynced = data.lastSynced
     if (typeof data.lastError === "string") lastError = data.lastError
     if (data.palette && typeof data.palette === "object") palette = data.palette
     if (data.config && typeof data.config === "object") {
       var cfg = data.config
-      if (typeof cfg.preset === "string") preset = cfg.preset
       if (typeof cfg.corners === "string") corners = cfg.corners
       if (typeof cfg.fontFamily === "string") fontFamily = cfg.fontFamily
       if (typeof cfg.autoSync === "boolean") autoSync = cfg.autoSync
@@ -143,11 +133,6 @@ BarWidget {
 
   function updateSetting(flag, value) {
     runCommand(["set", flag, value ? "true" : "false"])
-  }
-
-  function setPreset(name) {
-    preset = name
-    runCommand(["set", "--preset", name])
   }
 
   function setCorners(name) {
@@ -217,15 +202,6 @@ BarWidget {
     if (restartNeeded) return strings.t("tooltip.restart").arg(themeName)
     if (inSync) return strings.t("tooltip.synced").arg(themeName)
     return strings.t("tooltip.pending").arg(themeName)
-  }
-
-  readonly property string statusLineText: {
-    if (busy) return strings.t("status.syncing")
-    if (lastError !== "") return strings.t("status.error").arg(lastError)
-    if (!zenFound) return strings.t("status.missing")
-    if (restartNeeded) return strings.t("status.restart")
-    if (inSync) return strings.t("status.synced").arg(syncedTheme || themeName)
-    return strings.t("status.outOfSync").arg(themeName)
   }
 
   readonly property color statusTint: {
