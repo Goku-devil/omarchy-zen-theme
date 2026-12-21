@@ -35,6 +35,7 @@ BarWidget {
   property string fontFamily: ""
   property string omarchyFont: ""
   property bool fontMenuOpen: false
+  property bool optionsOpen: false
   property bool fontsLoaded: false
   property bool fontsLoading: false
   property var installedFonts: []
@@ -69,6 +70,7 @@ BarWidget {
   function close() {
     popupOpen = false
     fontMenuOpen = false
+    optionsOpen = false
     fontFilter = ""
   }
 
@@ -346,15 +348,15 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(356))
+    contentWidth: popup.fittedContentWidth(Style.space(316))
     contentHeight: popup.fittedContentHeight(body.implicitHeight)
 
     Column {
       id: body
       width: parent.width
-      spacing: Style.space(10)
+      spacing: Style.space(8)
 
-      // Header row: icon, title, mode badge
+      // Compact header: icon, title + theme name, mode badge
       Row {
         width: parent.width
         spacing: Style.space(8)
@@ -401,7 +403,7 @@ BarWidget {
           color: Style.normalFillFor(Commons.Color.popups.text, Commons.Color.accent)
           border.width: 1
           border.color: Style.normalBorderFor(Commons.Color.popups.text, Commons.Color.accent)
-          implicitWidth: modeLabel.implicitWidth + Style.space(12)
+          implicitWidth: modeLabel.implicitWidth + Style.space(10)
           implicitHeight: modeLabel.implicitHeight + Style.space(4)
 
           Text {
@@ -416,10 +418,10 @@ BarWidget {
         }
       }
 
-      // Live palette swatch bar
+      // Slim palette swatch bar
       Row {
         width: parent.width
-        spacing: Style.space(4)
+        spacing: Style.space(3)
 
         Repeater {
           model: [
@@ -434,61 +436,39 @@ BarWidget {
           ]
 
           Rectangle {
-            width: Math.max(8, (body.width - Style.space(4) * 7) / 8)
-            height: Style.space(10)
-            radius: Style.cornerRadius > 0 ? Math.min(Style.cornerRadius, Style.space(3)) : 0
+            width: Math.max(8, (body.width - Style.space(3) * 7) / 8)
+            height: Style.space(5)
+            radius: Style.cornerRadius > 0 ? Math.min(Style.cornerRadius, Style.space(2)) : 0
             color: modelData
-            border.width: 1
-            border.color: Util.alpha(Commons.Color.popups.text, 0.14)
           }
         }
       }
 
-      // Sync status & profile summary
+      // Show only actionable notices (error, missing profile, or restart pending)
       Rectangle {
+        visible: root.lastError !== "" || !root.zenFound || root.restartNeeded
         width: parent.width
         radius: Style.cornerRadius > 0 ? Math.min(Style.cornerRadius, Style.space(6)) : 0
         color: Style.normalFillFor(Commons.Color.popups.text, Commons.Color.accent)
         border.width: 1
-        border.color: Util.alpha(root.statusTint, 0.35)
-        implicitHeight: statusCol.implicitHeight + Style.space(14)
+        border.color: Util.alpha(root.statusTint, 0.45)
+        implicitHeight: noticeText.implicitHeight + Style.space(10)
 
-        Column {
-          id: statusCol
+        Text {
+          id: noticeText
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          anchors.margins: Style.space(8)
-          spacing: Style.space(3)
-
-          Text {
-            width: parent.width
-            textFormat: Text.PlainText
-            wrapMode: Text.WordWrap
-            text: root.statusLineText
-            color: root.statusTint
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            font.bold: root.restartNeeded || root.lastError !== "" || !root.zenFound
-          }
-
-          Text {
-            width: parent.width
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            text: {
-              if (!root.zenFound) return strings.t("profile.none")
-              var prof = root.syncAllProfiles && root.profileCount > 1
-                ? strings.tn("profile.all", root.profileCount).arg(Commons.I18n.formatNumber(root.profileCount))
-                : strings.t("profile.target").arg(root.targetProfileName || strings.t("profile.none"))
-              return root.lastSynced !== ""
-                ? prof + " · " + strings.t("lastSynced").arg(root.lastSynced)
-                : prof
-            }
-            color: Qt.darker(Commons.Color.popups.text, 1.35)
-            font.family: Style.font.family
-            font.pixelSize: Style.font.caption
-          }
+          anchors.margins: Style.space(7)
+          textFormat: Text.PlainText
+          wrapMode: Text.WordWrap
+          text: root.lastError !== ""
+            ? strings.t("status.error").arg(root.lastError)
+            : (!root.zenFound ? strings.t("status.missing") : strings.t("status.restart"))
+          color: root.statusTint
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+          font.bold: true
         }
       }
 
@@ -505,52 +485,10 @@ BarWidget {
         onClicked: if (!root.busy) root.syncNow(true)
       }
 
-      PanelSeparator {
-        width: parent.width
-      }
-
-      // Style preset selector
-      Column {
-        width: parent.width
-        spacing: Style.space(6)
-
-        Text {
-          textFormat: Text.PlainText
-          text: strings.t("section.preset")
-          color: Qt.darker(Commons.Color.popups.text, 1.35)
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
-          font.bold: true
-        }
-
-        Row {
-          width: parent.width
-          spacing: Style.space(6)
-
-          Repeater {
-            model: [
-              { id: "minimal", label: strings.t("preset.minimal") },
-              { id: "balanced", label: strings.t("preset.balanced") },
-              { id: "tinted", label: strings.t("preset.tinted") }
-            ]
-
-            Button {
-              width: (body.width - Style.space(6) * 2) / 3
-              text: modelData.label
-              bordered: true
-              selected: root.preset === modelData.id
-              foreground: Commons.Color.popups.text
-              accent: Commons.Color.accent
-              onClicked: if (!root.busy && root.preset !== modelData.id) root.setPreset(modelData.id)
-            }
-          }
-        }
-      }
-
       // Rounded corners selector
       Column {
         width: parent.width
-        spacing: Style.space(6)
+        spacing: Style.space(5)
 
         Text {
           textFormat: Text.PlainText
@@ -563,7 +501,7 @@ BarWidget {
 
         Row {
           width: parent.width
-          spacing: Style.space(5)
+          spacing: Style.space(4)
 
           Repeater {
             model: [
@@ -574,7 +512,7 @@ BarWidget {
             ]
 
             Button {
-              width: (body.width - Style.space(5) * 3) / 4
+              width: (body.width - Style.space(4) * 3) / 4
               horizontalPadding: Style.space(4)
               text: modelData.label
               bordered: true
@@ -590,7 +528,7 @@ BarWidget {
       // Font menu (inline expandable picker)
       Column {
         width: parent.width
-        spacing: Style.space(6)
+        spacing: Style.space(5)
 
         Text {
           textFormat: Text.PlainText
@@ -614,6 +552,7 @@ BarWidget {
           onClicked: {
             root.fontMenuOpen = !root.fontMenuOpen
             if (root.fontMenuOpen) {
+              root.optionsOpen = false
               root.loadFontsIfNeeded()
               Qt.callLater(function() { fontSearch.forceActiveFocus() })
             } else {
@@ -682,7 +621,7 @@ BarWidget {
               id: fontList
               visible: root.filteredFontItems.length > 0
               width: parent.width
-              height: Math.min(Style.space(168), Math.max(Style.space(28), root.filteredFontItems.length * Style.space(28)))
+              height: Math.min(Style.space(160), Math.max(Style.space(28), root.filteredFontItems.length * Style.space(26)))
               clip: true
               model: root.filteredFontItems
               boundsBehavior: Flickable.StopAtBounds
@@ -691,7 +630,7 @@ BarWidget {
               delegate: Rectangle {
                 required property var modelData
                 width: fontList.width
-                height: Style.space(26)
+                height: Style.space(24)
                 radius: Style.cornerRadius > 0 ? Math.min(Style.cornerRadius, Style.space(5)) : 0
                 readonly property bool isCurrent: root.fontFamily === modelData.value
                 color: isCurrent
@@ -730,230 +669,239 @@ BarWidget {
         }
       }
 
-      PanelSeparator {
+      // Collapsible options drawer — keeps every setting accessible without clutter
+      Button {
         width: parent.width
-      }
-
-      // Toggles
-      Column {
-        width: parent.width
-        spacing: Style.space(6)
-
-        Text {
-          textFormat: Text.PlainText
-          text: strings.t("section.scope")
-          color: Qt.darker(Commons.Color.popups.text, 1.35)
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
-          font.bold: true
-        }
-
-        Row {
-          width: parent.width
-          spacing: Style.space(8)
-
-          Text {
-            width: parent.width - swAuto.implicitWidth - Style.space(8)
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            text: strings.t("opt.autoSync")
-            color: Commons.Color.popups.text
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            anchors.verticalCenter: parent.verticalCenter
-          }
-          ToggleSwitch {
-            id: swAuto
-            trackHeight: Style.space(18)
-            checked: root.autoSync
-            busy: root.busy
-            foreground: Commons.Color.popups.text
-            accent: Commons.Color.accent
-            onToggled: {
-              root.autoSync = !root.autoSync
-              root.updateSetting("--auto-sync", root.autoSync)
-            }
-          }
-        }
-
-        Row {
-          width: parent.width
-          spacing: Style.space(8)
-
-          Text {
-            width: parent.width - swChrome.implicitWidth - Style.space(8)
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            text: strings.t("opt.chrome")
-            color: Commons.Color.popups.text
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            anchors.verticalCenter: parent.verticalCenter
-          }
-          ToggleSwitch {
-            id: swChrome
-            trackHeight: Style.space(18)
-            checked: root.styleChrome
-            busy: root.busy
-            foreground: Commons.Color.popups.text
-            accent: Commons.Color.accent
-            onToggled: {
-              root.styleChrome = !root.styleChrome
-              root.updateSetting("--style-chrome", root.styleChrome)
-            }
-          }
-        }
-
-        Row {
-          width: parent.width
-          spacing: Style.space(8)
-
-          Text {
-            width: parent.width - swPages.implicitWidth - Style.space(8)
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            text: strings.t("opt.pages")
-            color: Commons.Color.popups.text
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            anchors.verticalCenter: parent.verticalCenter
-          }
-          ToggleSwitch {
-            id: swPages
-            trackHeight: Style.space(18)
-            checked: root.stylePages
-            busy: root.busy
-            foreground: Commons.Color.popups.text
-            accent: Commons.Color.accent
-            onToggled: {
-              root.stylePages = !root.stylePages
-              root.updateSetting("--style-pages", root.stylePages)
-            }
-          }
-        }
-
-        Row {
-          width: parent.width
-          spacing: Style.space(8)
-
-          Text {
-            width: parent.width - swHome.implicitWidth - Style.space(8)
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            text: strings.t("opt.home")
-            color: Commons.Color.popups.text
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            anchors.verticalCenter: parent.verticalCenter
-          }
-          ToggleSwitch {
-            id: swHome
-            trackHeight: Style.space(18)
-            checked: root.styleHome
-            busy: root.busy
-            foreground: Commons.Color.popups.text
-            accent: Commons.Color.accent
-            onToggled: {
-              root.styleHome = !root.styleHome
-              root.updateSetting("--style-home", root.styleHome)
-            }
-          }
-        }
-
-        Row {
-          width: parent.width
-          spacing: Style.space(8)
-
-          Text {
-            width: parent.width - swWeb.implicitWidth - Style.space(8)
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            text: strings.t("opt.web")
-            color: Commons.Color.popups.text
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            anchors.verticalCenter: parent.verticalCenter
-          }
-          ToggleSwitch {
-            id: swWeb
-            trackHeight: Style.space(18)
-            checked: root.styleWeb
-            busy: root.busy
-            foreground: Commons.Color.popups.text
-            accent: Commons.Color.accent
-            onToggled: {
-              root.styleWeb = !root.styleWeb
-              root.updateSetting("--style-web", root.styleWeb)
-            }
-          }
-        }
-
-        Row {
-          width: parent.width
-          spacing: Style.space(8)
-
-          Text {
-            width: parent.width - swMode.implicitWidth - Style.space(8)
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            text: strings.t("opt.matchMode")
-            color: Commons.Color.popups.text
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            anchors.verticalCenter: parent.verticalCenter
-          }
-          ToggleSwitch {
-            id: swMode
-            trackHeight: Style.space(18)
-            checked: root.matchMode
-            busy: root.busy
-            foreground: Commons.Color.popups.text
-            accent: Commons.Color.accent
-            onToggled: {
-              root.matchMode = !root.matchMode
-              root.updateSetting("--match-mode", root.matchMode)
-            }
-          }
-        }
-
-        Row {
-          visible: root.profileCount > 1
-          width: parent.width
-          spacing: Style.space(8)
-
-          Text {
-            width: parent.width - swAll.implicitWidth - Style.space(8)
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            text: strings.t("opt.allProfiles")
-            color: Commons.Color.popups.text
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            anchors.verticalCenter: parent.verticalCenter
-          }
-          ToggleSwitch {
-            id: swAll
-            trackHeight: Style.space(18)
-            checked: root.syncAllProfiles
-            busy: root.busy
-            foreground: Commons.Color.popups.text
-            accent: Commons.Color.accent
-            onToggled: {
-              root.syncAllProfiles = !root.syncAllProfiles
-              root.updateSetting("--sync-all", root.syncAllProfiles)
-            }
-          }
+        bordered: true
+        leftAlign: true
+        text: strings.t("section.scope") + (root.optionsOpen ? "  ▴" : "  ▾")
+        foreground: Commons.Color.popups.text
+        accent: Commons.Color.accent
+        selected: root.optionsOpen
+        onClicked: {
+          root.optionsOpen = !root.optionsOpen
+          if (root.optionsOpen) root.fontMenuOpen = false
         }
       }
 
-      Text {
+      BorderSurface {
+        visible: root.optionsOpen
         width: parent.width
-        textFormat: Text.PlainText
-        horizontalAlignment: Text.AlignHCenter
-        text: strings.t("hint.clicks")
-        color: Qt.darker(Commons.Color.popups.text, 1.55)
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
+        implicitHeight: root.optionsOpen ? optionsCol.implicitHeight + Style.space(12) : 0
+        radius: Style.cornerRadius
+        color: Style.normalFillFor(Commons.Color.popups.text, Commons.Color.accent)
+        borderSpec: Border.controlSpec("normal", Commons.Color.popups.text, Commons.Color.accent)
+
+        opacity: root.optionsOpen ? 1 : 0
+        Behavior on opacity {
+          NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }
+        }
+
+        Column {
+          id: optionsCol
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.margins: Style.space(8)
+          spacing: Style.space(6)
+
+          Row {
+            width: parent.width
+            spacing: Style.space(8)
+
+            Text {
+              width: parent.width - swAuto.implicitWidth - Style.space(8)
+              textFormat: Text.PlainText
+              elide: Text.ElideRight
+              text: strings.t("opt.autoSync")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              anchors.verticalCenter: parent.verticalCenter
+            }
+            ToggleSwitch {
+              id: swAuto
+              trackHeight: Style.space(18)
+              checked: root.autoSync
+              busy: root.busy
+              foreground: Commons.Color.popups.text
+              accent: Commons.Color.accent
+              onToggled: {
+                root.autoSync = !root.autoSync
+                root.updateSetting("--auto-sync", root.autoSync)
+              }
+            }
+          }
+
+          Row {
+            width: parent.width
+            spacing: Style.space(8)
+
+            Text {
+              width: parent.width - swChrome.implicitWidth - Style.space(8)
+              textFormat: Text.PlainText
+              elide: Text.ElideRight
+              text: strings.t("opt.chrome")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              anchors.verticalCenter: parent.verticalCenter
+            }
+            ToggleSwitch {
+              id: swChrome
+              trackHeight: Style.space(18)
+              checked: root.styleChrome
+              busy: root.busy
+              foreground: Commons.Color.popups.text
+              accent: Commons.Color.accent
+              onToggled: {
+                root.styleChrome = !root.styleChrome
+                root.updateSetting("--style-chrome", root.styleChrome)
+              }
+            }
+          }
+
+          Row {
+            width: parent.width
+            spacing: Style.space(8)
+
+            Text {
+              width: parent.width - swPages.implicitWidth - Style.space(8)
+              textFormat: Text.PlainText
+              elide: Text.ElideRight
+              text: strings.t("opt.pages")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              anchors.verticalCenter: parent.verticalCenter
+            }
+            ToggleSwitch {
+              id: swPages
+              trackHeight: Style.space(18)
+              checked: root.stylePages
+              busy: root.busy
+              foreground: Commons.Color.popups.text
+              accent: Commons.Color.accent
+              onToggled: {
+                root.stylePages = !root.stylePages
+                root.updateSetting("--style-pages", root.stylePages)
+              }
+            }
+          }
+
+          Row {
+            width: parent.width
+            spacing: Style.space(8)
+
+            Text {
+              width: parent.width - swHome.implicitWidth - Style.space(8)
+              textFormat: Text.PlainText
+              elide: Text.ElideRight
+              text: strings.t("opt.home")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              anchors.verticalCenter: parent.verticalCenter
+            }
+            ToggleSwitch {
+              id: swHome
+              trackHeight: Style.space(18)
+              checked: root.styleHome
+              busy: root.busy
+              foreground: Commons.Color.popups.text
+              accent: Commons.Color.accent
+              onToggled: {
+                root.styleHome = !root.styleHome
+                root.updateSetting("--style-home", root.styleHome)
+              }
+            }
+          }
+
+          Row {
+            width: parent.width
+            spacing: Style.space(8)
+
+            Text {
+              width: parent.width - swWeb.implicitWidth - Style.space(8)
+              textFormat: Text.PlainText
+              elide: Text.ElideRight
+              text: strings.t("opt.web")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              anchors.verticalCenter: parent.verticalCenter
+            }
+            ToggleSwitch {
+              id: swWeb
+              trackHeight: Style.space(18)
+              checked: root.styleWeb
+              busy: root.busy
+              foreground: Commons.Color.popups.text
+              accent: Commons.Color.accent
+              onToggled: {
+                root.styleWeb = !root.styleWeb
+                root.updateSetting("--style-web", root.styleWeb)
+              }
+            }
+          }
+
+          Row {
+            width: parent.width
+            spacing: Style.space(8)
+
+            Text {
+              width: parent.width - swMode.implicitWidth - Style.space(8)
+              textFormat: Text.PlainText
+              elide: Text.ElideRight
+              text: strings.t("opt.matchMode")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              anchors.verticalCenter: parent.verticalCenter
+            }
+            ToggleSwitch {
+              id: swMode
+              trackHeight: Style.space(18)
+              checked: root.matchMode
+              busy: root.busy
+              foreground: Commons.Color.popups.text
+              accent: Commons.Color.accent
+              onToggled: {
+                root.matchMode = !root.matchMode
+                root.updateSetting("--match-mode", root.matchMode)
+              }
+            }
+          }
+
+          Row {
+            visible: root.profileCount > 1
+            width: parent.width
+            spacing: Style.space(8)
+
+            Text {
+              width: parent.width - swAll.implicitWidth - Style.space(8)
+              textFormat: Text.PlainText
+              elide: Text.ElideRight
+              text: strings.t("opt.allProfiles")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              anchors.verticalCenter: parent.verticalCenter
+            }
+            ToggleSwitch {
+              id: swAll
+              trackHeight: Style.space(18)
+              checked: root.syncAllProfiles
+              busy: root.busy
+              foreground: Commons.Color.popups.text
+              accent: Commons.Color.accent
+              onToggled: {
+                root.syncAllProfiles = !root.syncAllProfiles
+                root.updateSetting("--sync-all", root.syncAllProfiles)
+              }
+            }
+          }
+        }
       }
     }
   }

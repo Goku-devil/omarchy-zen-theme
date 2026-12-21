@@ -38,13 +38,12 @@
   "font.search": "Search fonts…",
   "font.loading": "Loading fonts…",
   "font.noMatches": "No matching fonts",
-  "section.scope": "Apply To",
+  "section.scope": "Options",
   "opt.autoSync": "Auto-sync on theme change",
-  "opt.chrome": "Browser chrome (sidebar, tabs)",
-  "opt.pages": "New tab & internal pages",
-  "opt.home": "Themed start page (clock & links)",
-  "opt.web": "Web scrollbars & selection",
+  "opt.chrome": "Browser chrome",
+  "opt.pages": "Internal pages",
+  "opt.home": "Themed start page",
+  "opt.web": "Scrollbars & selection",
   "opt.matchMode": "Match dark / light mode",
-  "opt.allProfiles": "Sync all Zen profiles",
-  "hint.clicks": "Left-click opens controls · Right-click syncs now"
+  "opt.allProfiles": "All Zen profiles"
 }

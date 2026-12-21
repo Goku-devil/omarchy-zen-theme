@@ -4,8 +4,8 @@ An [Omarchy](https://omarchy.org) shell bar plugin (`goku-devil.zen-theme`) that
 
 ## Features
 
-- **Bar widget & popup card** — shows the active Omarchy theme name, dark/light badge, palette swatches, target Zen profile, and sync status. Left-click opens controls; right-click syncs immediately with a notification.
-- **Style presets** — `Minimal`, `Balanced`, and `Tinted` palettes mapped onto Zen's `--zen-*` and Firefox chrome tokens.
+- **Minimal bar widget & popup card** — shows the active Omarchy theme name, dark/light badge, slim palette swatches, **Sync Now**, **Rounded Corners**, searchable **Font** menu, and a collapsible **Options** drawer. Only displays status notices when an error occurs, no profile is found, or a Zen restart is needed. Left-click opens controls; right-click syncs immediately with a notification.
+- **Style presets (CLI)** — `Minimal`, `Balanced`, and `Tinted` palettes mapped onto Zen's `--zen-*` and Firefox chrome tokens (selectable via `sync.py set --preset`).
 - **Rounded corners** — `Sharp` (`0px`), `Subtle` (`6px`), `Rounded` (`12px`), and `Pill` (`16px`), overriding Zen 1.27's full `--zen-border-radius-*` scale, squircle factor, tabs, URL bar, menus, and internal pages.
 - **Font picker** — searchable inline font menu listing installed fonts via `fc-list`, plus **Zen default** and **Match Omarchy** (tracks your current `omarchy font current`).
 - **Dark / light mode matching** — writes Zen/Firefox color-scheme preferences (`ui.systemUsesDarkTheme`, `layout.css.prefers-color-scheme.content-override`, `browser.theme.*`) to match your Omarchy theme mode.
@@ -54,10 +54,10 @@ install -Dm755 ~/.config/omarchy/plugins/goku-devil.zen-theme/hooks/font-set.d/5
 
 | Setting | Options |
 | --- | --- |
-| **Style Preset** | `Minimal`, `Balanced`, `Tinted` |
+| **Style Preset (CLI)** | `Minimal`, `Balanced`, `Tinted` (`sync.py set --preset`) |
 | **Rounded Corners** | `Sharp` (`0px`), `Subtle` (`6px`), `Rounded` (`12px`), `Pill` (`16px`) |
 | **Font** | `Zen default`, `Match Omarchy`, or any installed font family |
-| **Apply To** | Auto-sync, Browser chrome, New tab & internal pages, Themed start page, Web scrollbars & selection, Match dark / light mode, Sync all Zen profiles (when multiple profiles exist) |
+| **Options (collapsible)** | Auto-sync, Browser chrome, Internal pages, Themed start page, Scrollbars & selection, Match dark / light mode, All Zen profiles (when multiple profiles exist) |
 
 ### Start Page Shortcuts
 
