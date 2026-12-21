@@ -104,6 +104,8 @@ class ZenThemeSyncTests(unittest.TestCase):
         self.assertIn("--urlbarview-background-color-selected:", sharp)
         self.assertIn("--zen-browser-container-margin-top-fix: 0px !important;", sharp)
         self.assertIn("#tabbrowser-tabpanels[has-toolbar-hovered]", sharp)
+        self.assertIn("--zen-webview-border-radius: 0px !important;", sharp)
+        self.assertIn("#zen-tabbox-wrapper", sharp)
         self.assertIn("--zen-border-radius: 6px !important;", subtle)
         self.assertIn("--zen-border-radius: 12px !important;", rounded)
         self.assertIn("--zen-border-radius: 16px !important;", pill)
@@ -141,7 +143,11 @@ class ZenThemeSyncTests(unittest.TestCase):
         self.assertIn("omarchy-state.js", html_rev)
         js = sync.generate_user_js("gruvbox", c, dict(sync.DEFAULT_CONFIG), "file:///tmp/omarchy-home.html")
         self.assertIn('user_pref("browser.startup.homepage", "file:///tmp/omarchy-home.html");', js)
-        self.assertIn('user_pref("browser.startup.page", 1);', js)
+        self.assertIn('user_pref("browser.startup.page", 3);', js)
+        js_no_restart = sync.generate_user_js(
+            "gruvbox", c, dict(sync.DEFAULT_CONFIG, autoRestart=False), "file:///tmp/omarchy-home.html"
+        )
+        self.assertIn('user_pref("browser.startup.page", 1);', js_no_restart)
 
 
 if __name__ == "__main__":

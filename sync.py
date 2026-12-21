@@ -16,13 +16,17 @@ from __future__ import annotations
 import argparse
 import configparser
 import datetime as dt
+import fcntl
 import json
 import os
 import pathlib
 import re
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from typing import Any
 
 HOME = pathlib.Path.home()
@@ -79,6 +83,7 @@ DEFAULT_COLORS: dict[str, str] = {
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "autoSync": True,
+    "autoRestart": True,
     "preset": "balanced",
     "corners": "rounded",
     "fontFamily": "",
@@ -252,7 +257,16 @@ def load_config() -> dict[str, Any]:
         try:
             raw = json.loads(read_bounded(CONFIG_FILE, 16384))
             if isinstance(raw, dict):
-                for key in ("autoSync", "styleChrome", "stylePages", "styleWeb", "styleHome", "matchMode", "syncAllProfiles"):
+                for key in (
+                    "autoSync",
+                    "autoRestart",
+                    "styleChrome",
+                    "stylePages",
+                    "styleWeb",
+                    "styleHome",
+                    "matchMode",
+                    "syncAllProfiles",
+                ):
                     if isinstance(raw.get(key), bool):
                         cfg[key] = raw[key]
                 preset = raw.get("preset")
@@ -437,6 +451,82 @@ def is_zen_running() -> tuple[bool, float]:
     except OSError:
         pass
     return running, latest_start
+
+
+def find_zen_main_pids() -> list[int]:
+    """Return PIDs of main Zen Browser parent processes (excluding child/content processes)."""
+    pids: list[int] = []
+    try:
+        for entry in pathlib.Path("/proc").iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                comm = (entry / "comm").read_text(encoding="utf-8", errors="ignore").strip()
+                if comm not in ("zen", "zen-bin", "zen-browser"):
+                    continue
+                raw_cmd = (entry / "cmdline").read_bytes()
+                args = [a.decode("utf-8", errors="ignore") for a in raw_cmd.split(b"\x00") if a]
+                # Skip helper/content/GPU/socket child processes.
+                if "-contentproc" in args:
+                    continue
+                pids.append(int(entry.name))
+            except (OSError, ValueError):
+                continue
+    except OSError:
+        pass
+    return pids
+
+
+def restart_zen_gracefully(timeout_s: float = 6.0) -> bool:
+    """Gracefully close Zen Browser (SIGTERM) and relaunch it detached."""
+    zen_bin = shutil.which("zen-browser") or shutil.which("zen")
+    if not zen_bin:
+        return False
+
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    lock_path = STATE_DIR / "restart.lock"
+    try:
+        with lock_path.open("w", encoding="utf-8") as lock_fh:
+            try:
+                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return False
+
+            main_pids = find_zen_main_pids()
+            if not main_pids:
+                return False
+
+            for pid in main_pids:
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except OSError:
+                    pass
+
+            deadline = time.monotonic() + max(1.0, timeout_s)
+            while time.monotonic() < deadline:
+                running, _ = is_zen_running()
+                if not running:
+                    break
+                time.sleep(0.15)
+            else:
+                # Did not exit cleanly; avoid spawning a duplicate instance.
+                return False
+
+            # Short settle delay so profile lock files are completely released.
+            time.sleep(0.25)
+            uwsm_bin = shutil.which("uwsm")
+            launch_cmd = [uwsm_bin, "app", "--", zen_bin] if uwsm_bin else [zen_bin]
+            subprocess.Popen(
+                launch_cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+                close_fds=True,
+            )
+            return True
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def replace_managed_block(existing: str, begin: str, end: str, block: str) -> str:
@@ -1892,11 +1982,7 @@ findbar,
   font-family: "{safe_font}", system-ui, sans-serif !important;
 }}
 """ if safe_font else ""
-    webview_clip = (
-        f"border-radius: {radii['webview']}px !important; overflow: hidden !important;"
-        if radii["webview"] > 0
-        else "border-radius: 0px !important;"
-    )
+    webview_clip = "border-radius: 0px !important;"
     empty_bg_layers = (
         f"radial-gradient(55% 50% at 20% 20%, {rgba(accent, 0.22 if preset == 'tinted' else 0.14)}, transparent 70%),\n"
         f"    radial-gradient(45% 45% at 85% 82%, {rgba(c['magenta'] if not is_light else c['blue'], 0.12)}, transparent 70%),\n"
@@ -1936,8 +2022,8 @@ findbar,
   --zen-squircle-value: {squircle_val} !important;
   --zen-border-radius: {radii['outer']}px !important;
 {zen_radius_scale_lines}
-  --zen-webview-border-radius: {radii['webview']}px !important;
-  --zen-native-inner-radius: {radii['inner']}px !important;
+  --zen-webview-border-radius: 0px !important;
+  --zen-native-inner-radius: 0px !important;
   --tab-border-radius: {radii['tab']}px !important;
   --urlbar-border-radius: {radii['urlbar']}px !important;
   --urlbar-background-border-radius: {radii['urlbar']}px !important;
@@ -2051,21 +2137,18 @@ findbar,
   transition: none !important;
 }}
 
-:root[zen-compact-mode="true"]:not([customizing]) #zen-tabbox-wrapper {{
-  margin: 0px !important;
-  padding: 0px !important;
-}}
-
-#tabbrowser-tabpanels .browserSidebarContainer .browserContainer,
-#tabbrowser-tabpanels[has-toolbar-hovered] .browserSidebarContainer .browserContainer,
-#tabbrowser-tabpanels[has-toolbar-hovered] .browserSidebarContainer:is(.deck-selected, [zen-split="true"]) .browserContainer {{
-  --zen-browser-container-margin-top-fix: 0px !important;
-  margin-top: 0px !important;
-  transition: none !important;
-}}
-
 #zen-main-app-wrapper {{
   background: var(--omarchy-chrome-bg) !important;
+}}
+
+#zen-tabbox-wrapper,
+#zen-appcontent-wrapper,
+#tabbrowser-tabbox {{
+  margin: 0px !important;
+  padding: 0px !important;
+  gap: 0px !important;
+  border-radius: 0px !important;
+  --zen-element-separation: 0px !important;
 }}
 
 #tabbrowser-tabpanels {{
@@ -2075,12 +2158,23 @@ findbar,
   background-size: {empty_bg_size} !important;
   background-position: center !important;
   background-repeat: {"no-repeat" if wallpaper_file else "no-repeat, no-repeat, repeat"} !important;
-  {webview_clip}
+  margin: 0px !important;
+  padding: 0px !important;
+  border-radius: 0px !important;
 }}
 
+.browserSidebarContainer:not([is-zen-split="true"]),
 .browserContainer,
-.browserStack {{
-  {webview_clip}
+.browserStack,
+#tabbrowser-tabpanels .browserSidebarContainer .browserContainer,
+#tabbrowser-tabpanels[has-toolbar-hovered] .browserSidebarContainer .browserContainer,
+#tabbrowser-tabpanels[has-toolbar-hovered] .browserSidebarContainer:is(.deck-selected, [zen-split="true"]) .browserContainer {{
+  --zen-browser-container-margin-top-fix: 0px !important;
+  margin: 0px !important;
+  padding: 0px !important;
+  border-radius: 0px !important;
+  border: none !important;
+  transition: none !important;
 }}
 
 /* Tabs & vertical sidebar tabs */
@@ -2421,9 +2515,11 @@ def generate_user_js(
         'user_pref("svg.context-properties.content.enabled", true);',
     ]
     if cfg.get("styleHome", True) and home_url:
+        # Preserve open tabs on restart when auto-restart is enabled.
+        startup_page = 3 if cfg.get("autoRestart", True) else 1
         lines.extend([
             f'user_pref("browser.startup.homepage", "{home_url}");',
-            'user_pref("browser.startup.page", 1);',
+            f'user_pref("browser.startup.page", {startup_page});',
         ])
     if cfg["matchMode"]:
         is_dark = c["mode"] != "light"
@@ -2680,6 +2776,7 @@ def main() -> int:
 
     p_sync = sub.add_parser("sync", help="Sync active Omarchy theme to Zen Browser")
     p_sync.add_argument("--notify", action="store_true", help="Send desktop notification")
+    p_sync.add_argument("--restart", action="store_true", help="Gracefully restart Zen if running")
 
     p_hook = sub.add_parser("hook", help="Theme-set hook entry point")
     p_hook.add_argument("theme", nargs="?", default="", help="Theme name argument from omarchy-hook")
@@ -2689,6 +2786,7 @@ def main() -> int:
     p_set.add_argument("--corners", choices=VALID_CORNERS)
     p_set.add_argument("--font", dest="font_family")
     p_set.add_argument("--auto-sync", type=parse_bool_flag)
+    p_set.add_argument("--auto-restart", type=parse_bool_flag)
     p_set.add_argument("--sync-all", type=parse_bool_flag)
     p_set.add_argument("--style-chrome", type=parse_bool_flag)
     p_set.add_argument("--style-pages", type=parse_bool_flag)
@@ -2715,6 +2813,8 @@ def main() -> int:
 
     if cmd == "sync":
         status = do_sync(notify=args.notify)
+        if args.restart and status.get("zenRunning") and not status.get("lastError"):
+            restart_zen_gracefully()
         print(json.dumps(status))
         return 0 if not status.get("lastError") else 1
 
@@ -2722,7 +2822,16 @@ def main() -> int:
         cfg = load_config()
         if not cfg.get("autoSync", True):
             return 0
+        prev = load_status_cache()
         status = do_sync(notify=False)
+        changed = (
+            prev.get("syncedTheme") != status.get("syncedTheme")
+            or prev.get("syncedMode") != status.get("syncedMode")
+            or prev.get("syncedFont") != status.get("syncedFont")
+            or prev.get("syncedGeneration") != status.get("syncedGeneration")
+        )
+        if changed and cfg.get("autoRestart", True) and status.get("zenRunning") and not status.get("lastError"):
+            restart_zen_gracefully()
         return 0 if not status.get("lastError") else 1
 
     if cmd == "set":
@@ -2738,6 +2847,7 @@ def main() -> int:
             cfg["autoSync"] = args.auto_sync
             if (
                 not args.auto_sync
+                and args.auto_restart is None
                 and args.preset is None
                 and args.corners is None
                 and args.font_family is None
@@ -2749,6 +2859,8 @@ def main() -> int:
                 and args.sync_all is None
             ):
                 resync = False
+        if args.auto_restart is not None:
+            cfg["autoRestart"] = args.auto_restart
         if args.sync_all is not None:
             cfg["syncAllProfiles"] = args.sync_all
         if args.style_chrome is not None:

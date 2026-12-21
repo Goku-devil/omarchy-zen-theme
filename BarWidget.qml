@@ -41,6 +41,7 @@ BarWidget {
   property var installedFonts: []
   property string fontFilter: ""
   property bool autoSync: true
+  property bool autoRestart: true
   property bool styleChrome: true
   property bool stylePages: true
   property bool styleWeb: true
@@ -111,6 +112,7 @@ BarWidget {
       if (typeof cfg.corners === "string") corners = cfg.corners
       if (typeof cfg.fontFamily === "string") fontFamily = cfg.fontFamily
       if (typeof cfg.autoSync === "boolean") autoSync = cfg.autoSync
+      if (typeof cfg.autoRestart === "boolean") autoRestart = cfg.autoRestart
       if (typeof cfg.styleChrome === "boolean") styleChrome = cfg.styleChrome
       if (typeof cfg.stylePages === "boolean") stylePages = cfg.stylePages
       if (typeof cfg.styleWeb === "boolean") styleWeb = cfg.styleWeb
@@ -716,6 +718,34 @@ BarWidget {
               onToggled: {
                 root.autoSync = !root.autoSync
                 root.updateSetting("--auto-sync", root.autoSync)
+              }
+            }
+          }
+
+          Row {
+            width: parent.width
+            spacing: Style.space(8)
+
+            Text {
+              width: parent.width - swRestart.implicitWidth - Style.space(8)
+              textFormat: Text.PlainText
+              elide: Text.ElideRight
+              text: strings.t("opt.autoRestart")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              anchors.verticalCenter: parent.verticalCenter
+            }
+            ToggleSwitch {
+              id: swRestart
+              trackHeight: Style.space(18)
+              checked: root.autoRestart
+              busy: root.busy
+              foreground: Commons.Color.popups.text
+              accent: Commons.Color.accent
+              onToggled: {
+                root.autoRestart = !root.autoRestart
+                root.updateSetting("--auto-restart", root.autoRestart)
               }
             }
           }
