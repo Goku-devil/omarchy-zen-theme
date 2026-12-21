@@ -138,16 +138,135 @@ class ZenThemeSyncTests(unittest.TestCase):
         self.assertIn("omarchy-zen-sites-v1", html)
         self.assertIn("isLocalHost", html)
         self.assertIn("editBtnLabel", html)
-        html_rev = sync.generate_home_html("gruvbox", c, "tinted", "sharp", "", "omarchy-wallpaper.png", revision="12345")
+        self.assertIn("const DEFAULT_REMOTE_FAVICONS = false;", html)
+        self.assertIn("buildSiteLocalSvg", html)
+        self.assertIn(sync.MARKER_HOME_HTML, html.splitlines()[0])
+        html_rev = sync.generate_home_html(
+            "gruvbox", c, "tinted", "sharp", "", "omarchy-wallpaper.png", revision="12345", remote_favicons=True
+        )
         self.assertIn('const INITIAL_REV = "12345";', html_rev)
+        self.assertIn("const DEFAULT_REMOTE_FAVICONS = true;", html_rev)
+        self.assertIn("window.confirm", html_rev)
         self.assertIn("omarchy-state.js", html_rev)
         self.assertIn("clock-period", html_rev)
         self.assertIn("rawH % 12 || 12", html_rev)
-        js = sync.generate_user_js("gruvbox", c, dict(sync.DEFAULT_CONFIG), "file:///tmp/omarchy-home.html")
-        self.assertIn('user_pref("browser.startup.homepage", "file:///tmp/omarchy-home.html");', js)
-        self.assertIn('user_pref("browser.startup.page", 3);', js)
+        self.assertFalse(sync.DEFAULT_CONFIG["styleHome"])
+        self.assertFalse(sync.DEFAULT_CONFIG["remoteFavicons"])
+
+    def test_atomic_write_preserves_mode_and_rejects_symlinks(self):
+        import os
+        import stat
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            target = root / "userChrome.css"
+            sync.atomic_write_text(target, "a\n", anchor_dir=root)
+            self.assertEqual(stat.S_IMODE(os.lstat(target).st_mode), 0o600)
+
+            os.chmod(target, 0o640)
+            sync.atomic_write_text(target, "b\n", anchor_dir=root)
+            self.assertEqual(stat.S_IMODE(os.lstat(target).st_mode), 0o640)
+
+            outside = root / "outside.css"
+            outside.write_text("secret\n", encoding="utf-8")
+            link = root / "link.css"
+            link.symlink_to(outside)
+            with self.assertRaises(OSError):
+                sync.atomic_write_text(link, "boom\n", anchor_dir=root)
+            self.assertEqual(outside.read_text(encoding="utf-8"), "secret\n")
+
+    def test_wallpaper_ownership_never_deletes_unowned_files(self):
+        with tempfile.TemporaryDirectory() as td:
+            prof = pathlib.Path(td) / "profile"
+            chrome = prof / "chrome"
+            chrome.mkdir(parents=True)
+            bg_src = pathlib.Path(td) / "wall.png"
+            bg_src.write_bytes(b"PNGDATA")
+            bg_link = pathlib.Path(td) / "current-bg"
+            bg_link.symlink_to(bg_src)
+
+            unowned_file = chrome / "omarchy-wallpaper.png"
+            unowned_file.write_bytes(b"USER_WALLPAPER")
+
+            orig_bg = sync.CURRENT_BACKGROUND_LINK
+            try:
+                sync.CURRENT_BACKGROUND_LINK = bg_link
+                name, meta = sync.sync_wallpaper_link(chrome, prof, {})
+                self.assertEqual(name, "")
+                self.assertEqual(meta, {})
+                self.assertTrue(unowned_file.is_file())
+                self.assertFalse(unowned_file.is_symlink())
+                self.assertEqual(unowned_file.read_bytes(), b"USER_WALLPAPER")
+
+                # Unowned symlink pointing elsewhere must also be untouched.
+                unowned_file.unlink()
+                user_target = pathlib.Path(td) / "user-wall.png"
+                user_target.write_bytes(b"USER")
+                unowned_file.symlink_to(user_target)
+                name2, meta2 = sync.sync_wallpaper_link(chrome, prof, {})
+                self.assertEqual(name2, "")
+                self.assertEqual(meta2, {})
+                self.assertEqual(unowned_file.readlink(), user_target)
+
+                # Owned symlink IS updated cleanly when target changes.
+                unowned_file.unlink()
+                name3, meta3 = sync.sync_wallpaper_link(chrome, prof, {})
+                self.assertEqual(name3, "omarchy-wallpaper.png")
+                self.assertEqual(meta3["wallpaperTarget"], str(bg_src))
+                bg_src2 = pathlib.Path(td) / "wall2.jpg"
+                bg_src2.write_bytes(b"JPGDATA")
+                bg_link.unlink()
+                bg_link.symlink_to(bg_src2)
+                name4, meta4 = sync.sync_wallpaper_link(chrome, prof, meta3)
+                self.assertEqual(name4, "omarchy-wallpaper.jpg")
+                self.assertFalse((chrome / "omarchy-wallpaper.png").exists())
+                self.assertEqual(meta4["wallpaperTarget"], str(bg_src2))
+            finally:
+                sync.CURRENT_BACKGROUND_LINK = orig_bg
+
+    def test_apply_to_profile_ownership_and_symlink_chrome_defense(self):
+        with tempfile.TemporaryDirectory() as td:
+            prof = pathlib.Path(td) / "profile"
+            chrome = prof / "chrome"
+            chrome.mkdir(parents=True)
+            custom_home = chrome / "omarchy-home.html"
+            custom_home.write_text("<html>user page</html>\n", encoding="utf-8")
+
+            orig_owned = sync.OWNED_ASSETS_FILE
+            orig_state = sync.STATE_DIR
+            try:
+                sync.STATE_DIR = pathlib.Path(td) / "state"
+                sync.OWNED_ASSETS_FILE = sync.STATE_DIR / "owned-assets.json"
+                info = {"name": "gruvbox", "mode": "dark", "colors": dict(sync.DEFAULT_COLORS)}
+                cfg = dict(sync.DEFAULT_CONFIG, styleHome=True)
+                sync.apply_to_profile(prof, info, cfg)
+                # Must not overwrite user's unowned omarchy-home.html.
+                self.assertEqual(custom_home.read_text(encoding="utf-8"), "<html>user page</html>\n")
+
+                # Must refuse to write when chrome/ is a symlink.
+                sym_prof = pathlib.Path(td) / "sym_profile"
+                sym_prof.mkdir()
+                outside_dir = pathlib.Path(td) / "outside_chrome"
+                outside_dir.mkdir()
+                (sym_prof / "chrome").symlink_to(outside_dir)
+                with self.assertRaises(OSError):
+                    sync.apply_to_profile(sym_prof, info, cfg)
+                self.assertEqual(list(outside_dir.iterdir()), [])
+            finally:
+                sync.OWNED_ASSETS_FILE = orig_owned
+                sync.STATE_DIR = orig_state
+
+    def test_user_js_homepage_opt_in_only(self):
+        c = dict(sync.DEFAULT_COLORS)
+        js_default = sync.generate_user_js("gruvbox", c, dict(sync.DEFAULT_CONFIG), "file:///tmp/omarchy-home.html")
+        self.assertNotIn("browser.startup.homepage", js_default)
+        self.assertNotIn("browser.startup.page", js_default)
+        js_enabled = sync.generate_user_js(
+            "gruvbox", c, dict(sync.DEFAULT_CONFIG, styleHome=True), "file:///tmp/omarchy-home.html"
+        )
+        self.assertIn('user_pref("browser.startup.homepage", "file:///tmp/omarchy-home.html");', js_enabled)
+        self.assertIn('user_pref("browser.startup.page", 3);', js_enabled)
         js_no_restart = sync.generate_user_js(
-            "gruvbox", c, dict(sync.DEFAULT_CONFIG, autoRestart=False), "file:///tmp/omarchy-home.html"
+            "gruvbox", c, dict(sync.DEFAULT_CONFIG, styleHome=True, autoRestart=False), "file:///tmp/omarchy-home.html"
         )
         self.assertIn('user_pref("browser.startup.page", 1);', js_no_restart)
 

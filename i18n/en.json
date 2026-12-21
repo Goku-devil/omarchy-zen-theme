@@ -27,6 +27,7 @@
   "opt.chrome": "Browser chrome",
   "opt.pages": "Internal pages",
   "opt.home": "Themed start page",
+  "opt.remoteFavicons": "Remote favicons (Google)",
   "opt.web": "Scrollbars & selection",
   "opt.matchMode": "Match dark / light mode",
   "opt.allProfiles": "All Zen profiles"

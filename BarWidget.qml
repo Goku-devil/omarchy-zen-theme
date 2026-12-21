@@ -40,7 +40,8 @@ BarWidget {
   property bool styleChrome: true
   property bool stylePages: true
   property bool styleWeb: true
-  property bool styleHome: true
+  property bool styleHome: false
+  property bool remoteFavicons: false
   property bool matchMode: true
   property bool syncAllProfiles: false
 
@@ -107,6 +108,7 @@ BarWidget {
       if (typeof cfg.stylePages === "boolean") stylePages = cfg.stylePages
       if (typeof cfg.styleWeb === "boolean") styleWeb = cfg.styleWeb
       if (typeof cfg.styleHome === "boolean") styleHome = cfg.styleHome
+      if (typeof cfg.remoteFavicons === "boolean") remoteFavicons = cfg.remoteFavicons
       if (typeof cfg.matchMode === "boolean") matchMode = cfg.matchMode
       if (typeof cfg.syncAllProfiles === "boolean") syncAllProfiles = cfg.syncAllProfiles
     }
@@ -812,6 +814,35 @@ BarWidget {
               onToggled: {
                 root.styleHome = !root.styleHome
                 root.updateSetting("--style-home", root.styleHome)
+              }
+            }
+          }
+
+          Row {
+            visible: root.styleHome
+            width: parent.width
+            spacing: Style.space(8)
+
+            Text {
+              width: parent.width - swRemoteFav.implicitWidth - Style.space(8)
+              textFormat: Text.PlainText
+              elide: Text.ElideRight
+              text: strings.t("opt.remoteFavicons")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              anchors.verticalCenter: parent.verticalCenter
+            }
+            ToggleSwitch {
+              id: swRemoteFav
+              trackHeight: Style.space(18)
+              checked: root.remoteFavicons
+              busy: root.busy
+              foreground: Commons.Color.popups.text
+              accent: Commons.Color.accent
+              onToggled: {
+                root.remoteFavicons = !root.remoteFavicons
+                root.updateSetting("--remote-favicons", root.remoteFavicons)
               }
             }
           }

@@ -9,7 +9,7 @@ An [Omarchy](https://omarchy.org) shell bar plugin (`goku-devil.zen-theme`) that
 - **Rounded corners** — `Sharp` (`0px`), `Subtle` (`6px`), `Rounded` (`12px`), and `Pill` (`16px`), overriding Zen 1.27's full `--zen-border-radius-*` scale, squircle factor, tabs, URL bar, menus, and internal pages.
 - **Font picker** — searchable inline font menu listing installed fonts via `fc-list`, plus **Zen default** and **Match Omarchy** (tracks your current `omarchy font current`).
 - **Dark / light mode matching** — writes Zen/Firefox color-scheme preferences (`ui.systemUsesDarkTheme`, `layout.css.prefers-color-scheme.content-override`, `browser.theme.*`) to match your Omarchy theme mode.
-- **Themed start page (`omarchy-home.html`)** — optional local start page using your active Omarchy wallpaper (symlinked, never duplicated), live clock, palette badge, horizontal search-engine icon bar (DuckDuckGo, Google, Arch Wiki, GitHub, YouTube, Brave Search), and customizable top sites with favicons (`localStorage` persisted, local SVG icon for `localhost`/private IPs). Automatically live-reloads when visible by polling `chrome/omarchy-state.js` whenever `sync.py` writes a new revision.
+- **Themed start page (`omarchy-home.html`, opt-in)** — disabled by default so the plugin never changes your homepage unexpectedly. When enabled, uses your active Omarchy wallpaper (symlinked only with ownership tracking), live 12-hour clock, palette badge, horizontal search-engine icon bar (DuckDuckGo, Google, Arch Wiki, GitHub, YouTube, Brave Search), and customizable top sites with **local inline SVG icons and monogram fallbacks by default** (`localStorage` persisted, zero external requests). Automatically live-reloads when visible by polling `chrome/omarchy-state.js`.
 - **Non-destructive managed blocks** — updates only content between `BEGIN/END OMARCHY ZEN THEME` markers in `chrome/userChrome.css`, `chrome/userContent.css`, and `user.js`, preserving any custom rules or preferences outside them.
 - **Auto-restart Zen on theme change** — optionally sends a graceful `SIGTERM` to the main Zen process and relaunches it via `uwsm` (restoring open tabs via `browser.startup.page = 3`) whenever the Omarchy theme or font changes so `userChrome.css` updates immediately.
 - **Compact/single-toolbar polish** — collapses the empty top hover strip in Zen's single-toolbar mode, removes outer right/bottom/top webview padding and outer webview corner radius, and disables the delayed negative `margin-top` shift on web pages. Also fixes Zen's unfocused sidebar URL bar fade-mask clipping with monospace fonts.
@@ -58,7 +58,7 @@ install -Dm755 ~/.config/omarchy/plugins/goku-devil.zen-theme/hooks/font-set.d/5
 | **Style Preset (CLI)** | `Minimal`, `Balanced`, `Tinted` (`sync.py set --preset`) |
 | **Rounded Corners** | `Sharp` (`0px`), `Subtle` (`6px`), `Rounded` (`12px`), `Pill` (`16px`) |
 | **Font** | `Zen default`, `Match Omarchy`, or any installed font family |
-| **Options (collapsible)** | Auto-sync, Browser chrome, Internal pages, Themed start page, Scrollbars & selection, Match dark / light mode, All Zen profiles (when multiple profiles exist) |
+| **Options (collapsible)** | Auto-sync, Auto-restart, Browser chrome, Internal pages, Themed start page (opt-in), Remote favicons (opt-in), Scrollbars & selection, Match dark / light mode, All Zen profiles (when multiple profiles exist) |
 
 ### Start Page Shortcuts
 
@@ -98,8 +98,9 @@ python3 sync.py set --preset tinted --corners subtle --font "@omarchy"
 
 - All hex colors, font family names, theme names, and URLs are strictly validated/sanitized before being written to CSS, HTML, or `user.js`.
 - All QML text elements use `Text.PlainText`, and dynamic tooltip strings are markup-neutralized before passing to shared Omarchy UI components.
-- Files are written atomically via temp files in the destination directory.
-- On the start page, site favicons are requested with `referrerPolicy="no-referrer"` from `https://www.google.com/s2/favicons` and fall back to a local monogram if blocked or offline; `localhost`, `*.local`, and private IPv4 addresses never trigger external favicon requests.
+- Files are written atomically via temp files in the destination directory, **preserving existing file modes** (new files use `0600`), staying strictly anchored inside the selected Zen profile, and rejecting symlinks along target paths.
+- Generated assets (`omarchy-home.html`, `omarchy-state.js`, `omarchy-wallpaper.*`) are only replaced or removed after verifying plugin ownership (line-1 marker comments plus `~/.local/state/omarchy/zen-theme/owned-assets.json` exact symlink target tracking).
+- On the opt-in start page, **local inline SVG icons and monograms are used by default** with zero external network requests. Remote site favicons (`https://www.google.com/s2/favicons` with `referrerPolicy="no-referrer"`) are **off by default** and require explicit opt-in (in **Options** or via a confirmation prompt inside **Customize**); note that enabling them sends each non-local saved site's hostname in the request URL. `localhost`, `*.local`, and private IPv4 addresses never trigger external favicon requests.
 
 ## Development & Tests
 
